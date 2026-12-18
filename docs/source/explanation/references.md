@@ -1,0 +1,54 @@
+# References
+
+The works cited in the explanation pages.
+
+- [Argüelles C. A., Schneider A. & Yuan T., 2019](https://doi.org/10.1007/JHEP06(2019)030), JHEP, 06, 030
+- Arnaud K. A., 1996, ASP Conf. Ser., 101, 17
+- [Arnaud M. et al., 2010](https://doi.org/10.1051/0004-6361/200913416), A&A, 517, A92
+- [Battaglia N. et al., 2012](https://doi.org/10.1088/0004-637X/758/2/75), ApJ, 758, 75
+- [Bingham E. et al., 2019](https://arxiv.org/abs/1810.09538), JMLR, 20, 1
+- [Bourdin H. et al., 2017](https://doi.org/10.3847/1538-4357/aa74d0), ApJ, 843, 72
+- [Cash W., 1979](https://doi.org/10.1086/156922), ApJ, 228, 939
+- Cavaliere A. & Fusco-Femiano R., 1976, A&A, 49, 137
+- [Clayton D. & Kaldor J., 1987](https://doi.org/10.2307/2532003), Biometrics, 43, 671
+- [De Luca A. & Molendi S., 2004](https://doi.org/10.1051/0004-6361:20034421), A&A, 419, 837
+- [Foster A. R. et al., 2012](https://doi.org/10.1088/0004-637X/756/2/128), ApJ, 756, 128
+- [Freeman P., Doe S. & Siemiginowska A., 2001](https://doi.org/10.1117/12.447161), Proc. SPIE, 4477, 76
+- Gelman A., Meng X.-L. & Stern H., 1996, Stat. Sin., 6, 733
+- [Ghirardini V. et al., 2019](https://doi.org/10.1051/0004-6361/201833325), A&A, 621, A41
+- [Gupta N. et al., 2017](https://doi.org/10.1093/mnras/stx715), MNRAS, 469, 3069
+- [Henley D. B. & Shelton R. L., 2013](https://doi.org/10.1088/0004-637X/773/2/92), ApJ, 773, 92
+- [He Y. et al., 2021](https://doi.org/10.3847/1538-4357/abd0ff), ApJ, 908, 91
+- [Hickox R. C. & Markevitch M., 2006](https://doi.org/10.1086/504070), ApJ, 645, 95
+- [HI4PI Collaboration et al., 2016](https://doi.org/10.1051/0004-6361/201629178), A&A, 594, A116
+- [Hoffman M. D. & Gelman A., 2014](https://arxiv.org/abs/1111.4246), JMLR, 15, 1593
+- [Kaastra J. S., 2017](https://doi.org/10.1051/0004-6361/201629319), A&A, 605, A51
+- [Kriss G. A., Cioffi D. F. & Canizares C. R., 1983](https://doi.org/10.1086/161311), ApJ, 272, 439
+- [Kuntz K. D. & Snowden S. L., 2000](https://doi.org/10.1086/317071), ApJ, 543, 195
+- [Lange J. U., 2023](https://doi.org/10.1093/mnras/stad2441), MNRAS, 525, 3181
+- [Lehmer B. D. et al., 2012](https://doi.org/10.1088/0004-637X/752/1/46), ApJ, 752, 46
+- [Liu W. et al., 2017](https://doi.org/10.3847/1538-4357/834/1/33), ApJ, 834, 33
+- [Lodders K., 2003](https://doi.org/10.1086/375492), ApJ, 591, 1220
+- [Markevitch M. et al., 2003](https://doi.org/10.1086/345347), ApJ, 583, 70
+- [McCammon D. et al., 2002](https://doi.org/10.1086/341727), ApJ, 576, 188
+- [McDonald M. et al., 2014](https://doi.org/10.1088/0004-637X/794/1/67), ApJ, 794, 67
+- [Melin J.-B. & Pratt G. W., 2023](https://doi.org/10.1051/0004-6361/202346690), A&A, 678, A197
+- [Migkas K. et al., 2024](https://doi.org/10.1051/0004-6361/202349006), A&A, 688, A107
+- [Moretti A. et al., 2009](https://doi.org/10.1051/0004-6361:200811197), A&A, 493, 501
+- [Muñoz-Echeverría M. et al., 2025](https://doi.org/10.1051/0004-6361/202556045), A&A, 704, A302
+- [Nagai D., Kravtsov A. V. & Vikhlinin A., 2007](https://doi.org/10.1086/521328), ApJ, 668, 1
+- [Phan D., Pradhan N. & Jankowiak M., 2019](https://arxiv.org/abs/1912.11554), arXiv:1912.11554
+- [Planck Collaboration et al., 2013](https://doi.org/10.1051/0004-6361/201220040), A&A, 550, A131
+- [Pointecouteau E. et al., 2021](https://doi.org/10.1051/0004-6361/202040213), A&A, 651, A73
+- [Sanders J. S. et al., 2018](https://doi.org/10.1093/mnras/stx2796), MNRAS, 474, 1065
+- [Sayers J. et al., 2023](https://doi.org/10.3847/1538-4357/acb33d), ApJ, 944, 221
+- [Schellenberger G. et al., 2015](https://doi.org/10.1051/0004-6361/201424085), A&A, 575, A30
+- [Schlegel D. J., Finkbeiner D. P. & Davis M., 1998](https://doi.org/10.1086/305772), ApJ, 500, 525
+- [Skilling J., 2004](https://doi.org/10.1063/1.1835238), AIP Conf. Proc., 735, 395
+- [Skilling J., 2006](https://doi.org/10.1214/06-BA127), Bayesian Anal., 1, 833
+- [Smith R. K. et al., 2001](https://doi.org/10.1086/322992), ApJ, 556, L91
+- [Snowden S. L. et al., 1997](https://doi.org/10.1086/304399), ApJ, 485, 125
+- [Verner D. A. et al., 1996](https://doi.org/10.1086/177435), ApJ, 465, 487
+- [Vikhlinin A. et al., 2006](https://doi.org/10.1086/500288), ApJ, 640, 691
+- [Willingale R. et al., 2013](https://doi.org/10.1093/mnras/stt175), MNRAS, 431, 394
+- [Wilms J., Allen A. & McCray R., 2000](https://doi.org/10.1086/317016), ApJ, 542, 914

@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "profiterol"
+version = "0.0.0"
+description = "PROfile Fitting of ICM Thermal and Extended Radio Observations using joint Likelihoods"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "scipy",
+    "astropy",
+    "jax",
+    "numpyro",
+    "regions",
+]
+
+[project.optional-dependencies]
+nautilus = ["nautilus-sampler"]
+plots = ["matplotlib"]
+dev = ["pytest", "ruff"]
+docs = [
+    "sphinx",
+    "myst-parser",
+    "furo",
+    "sphinx-autodoc-typehints",
+    "catppuccin[pygments]",
+]
+
+[tool.setuptools.packages.find]
+include = ["profiterol*"]
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "D"]
+ignore = ["D105", "D107", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
