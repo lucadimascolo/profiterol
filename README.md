@@ -8,7 +8,7 @@
 
 `profiterol` is a JAX library for measuring the radial profiles of density, temperature and pressure of the intracluster medium by forward-modelling the observations of a galaxy cluster. A single three-dimensional, spherically symmetric model of the cluster is projected into the observable of each data set, with its own response and its own noise, and compared with the data through their exact likelihood. The X-ray part, built around multiband surface-brightness profiles with a Poisson likelihood, is the first to be complete; the Sunyaev–Zeldovich and radio likelihoods will be added to the same framework, so that the three can be fitted jointly.
 
-For installation instructions, a first fit, and guides to each step of an analysis, check out the documentation at **[lucadimascolo.github.io/profiterol](https://lucadimascolo.github.io/profiterol)**.
+For installation instructions, check out the documentation at **[lucadimascolo.github.io/profiterol](https://lucadimascolo.github.io/profiterol)**.
 
 > [!WARNING]
 > `profiterol` is still in its infancy: the interface may change between releases, and some of the features described in the documentation are still under active testing.

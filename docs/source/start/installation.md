@@ -30,7 +30,7 @@ conda create -n ciao -c https://cxc.cfa.harvard.edu/conda/ciao -c conda-forge \
 MARX is needed only to simulate the PSFs of *Chandra*. A different name for the environment can be given to each observation through the `env` argument.
 
 :::{important}
-The emission tables and the *Chandra* products are cached on disk (see [Stored products](../reference/products.md)). Once made, they can be reused without CIAO, e.g. on a computing cluster where it is not installed.
+The emission tables and the *Chandra* products are cached on disk. Once made, they can be reused without CIAO, e.g. on a computing cluster where it is not installed.
 :::
 
 ## Galactic absorption
