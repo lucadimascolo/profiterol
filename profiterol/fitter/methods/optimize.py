@@ -98,7 +98,8 @@ def run_optimize(
 
     """
     for key, prior in fitter.priors.items():
-        if isinstance(prior, dist.Distribution) and prior.event_shape:
+        if (isinstance(prior, dist.Distribution) and prior.event_shape
+                and not hasattr(prior, "unit_transform")):
             raise NotImplementedError(
                 f"{key}: multivariate priors are not supported by optimize."
             )

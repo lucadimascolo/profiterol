@@ -573,3 +573,27 @@ class SelfSimilar(Pressure):
         reference = self._scaling["reference"]
         first += f", {self.family} {self.flavor} ({reference})"
         return "\n".join([first] + rest)
+
+
+# --- Polytropic
+# -----------------------------------------------------------------------------
+class Polytropic(Pressure):
+    """Polytropic gas, Pe = P0 (ne / n0)^gamma: the pressure a function of ne.
+
+    The density must be given by a profile of its own. P0 is the
+    pressure at the reference density `n0` [cm^-3], fixed by default
+    (1e-3); `gamma` = 1 is isothermal, 5/3 adiabatic (constant entropy).
+    """
+
+    _needs = ("ne",)
+
+    def __init__(self, P0=None, gamma=None, n0=1e-3):
+        super().__init__()
+        self._parameter("P0", P0, "keV cm^-3", "Pressure at n0")
+        self._parameter("gamma", gamma, "", "Polytropic index")
+        self._parameter("n0", n0, "cm^-3", "Reference density")
+        self._done()
+
+    def profile(self, r, P0, gamma, n0, ne):
+        """Evaluate the profile at radii r [kpc], for the density ne."""
+        return P0 * jp.power(ne / n0, gamma)

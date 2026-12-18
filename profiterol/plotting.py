@@ -5,7 +5,10 @@
   residuals; annuli grouped for display to at least `min_counts` counts;
 - `profiles(fit, r)`: the 3D profiles (ne, Te, Pe, K) with their range;
 - `corner(fit)`: the posterior of the chosen parameters (default: those
-  of the model), weighted, with 68% and 95% contours.
+  of the model), weighted, with 68% and 95% contours;
+- `compton_y(fit)`: per Compton-y observation, the y profile of the data
+  (mean and the square root of the diagonal of the covariance) and of
+  the model (16-84% band), with the residuals.
 
 Each returns the matplotlib Figure; `Fitter.plot_*` call them.
 """
@@ -53,8 +56,10 @@ def _groups(counts, min_counts):
 def brightness(fit, min_counts=25, nsamples=500, seed=0):
     """Plot the brightness of the counts and the model, with residuals."""
     plt = _pyplot()
+    obsl = [o for o in fit.observations if hasattr(o, "counts")]
+    if not obsl:
+        raise ValueError("No X-ray observation to plot.")
     pred = predict(fit, nsamples, seed)
-    obsl = fit.observations
     ncol = max(len(o.bands) for o in obsl)
     fig = plt.figure(figsize=(3.1 * ncol, 5.6 * len(obsl)))
     subs = np.atleast_1d(fig.subfigures(len(obsl), 1, hspace=0.06))
@@ -105,6 +110,43 @@ def brightness(fit, min_counts=25, nsamples=500, seed=0):
         for b in range(len(obs.bands), ncol):
             axes[0, b].axis("off")
             axes[1, b].axis("off")
+    return fig
+
+
+def compton_y(fit, nsamples=500, seed=0):
+    """Plot the Compton-y profiles of data and model, with residuals."""
+    plt = _pyplot()
+    obsl = [o for o in fit.observations if hasattr(o, "covariance")]
+    if not obsl:
+        raise ValueError("No Compton-y observation to plot.")
+    pred = predict(fit, nsamples, seed)
+    fig, axes = plt.subplots(
+        2, len(obsl), sharex="col", squeeze=False,
+        figsize=(3.6 * len(obsl), 4.6),
+        gridspec_kw=dict(height_ratios=[3, 1], hspace=0.08, wspace=0.35),
+    )
+    for k, obs in enumerate(obsl):
+        ax, rx = axes[0, k], axes[1, k]
+        lo, hi = obs.edges[:-1][obs.valid], obs.edges[1:][obs.valid]
+        rc = np.sqrt(np.maximum(lo, 0.5 * hi[0]) * hi)
+        qm = np.quantile(pred[obs.id]["draws"], [0.16, 0.50, 0.84], axis=0)
+        ax.fill_between(rc, qm[0], qm[2], color=MODEL, alpha=0.3, lw=0)
+        ax.plot(rc, qm[1], color=MODEL, lw=1.5, label="model")
+        ax.errorbar(rc, obs.y, yerr=obs.errors, xerr=[rc - lo, hi - rc],
+                    fmt="o", ms=2.5, color=INK, lw=0.8, label="data")
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_title(obs.name, fontsize=9)
+        rx.axhline(0.0, color=BACKGROUND, lw=0.8)
+        rx.plot(rc, (obs.y - qm[1]) / obs.errors, "o", ms=2.5, color=INK)
+        rx.set_ylim(-4, 4)
+        rx.set_xlabel("radius [arcsec]")
+        if k == 0:
+            ax.set_ylabel("Compton $y$")
+            rx.set_ylabel(r"(data $-$ model) / $\sigma$")
+            ax.legend(frameon=False, fontsize=8)
+    fig.suptitle("errors: diagonal of the covariance (annuli correlated)",
+                 fontsize=9)
     return fig
 
 

@@ -26,6 +26,8 @@ class Observation(ABC):
     for that model.
     """
 
+    _prefix = "OBS"  # of the ids given by `Data`: OBS00, OBS01, ...
+
     def __init__(self, name=None):
         self.name = name or type(self).__name__
         self.id = None
@@ -74,6 +76,18 @@ class Observation(ABC):
         """Return the forward model for `model`, with `log_likelihood`."""
 
 
+class External(Observation):
+    """The result of another analysis, fitted like an observation.
+
+    Not data, but what another fit made of them (e.g. posterior samples
+    of Compton-y maps): it enters the likelihood and has nuisance
+    parameters as an observation does, and is added to `Data` with
+    `add_external`, which names its parameters `EXT<nn>_<name>`.
+    """
+
+    _prefix = "EXT"
+
+
 class Data:
     """The observations of one cluster, fitted jointly.
 
@@ -82,12 +96,15 @@ class Data:
     center : SkyCoord or (float, float)
         Centre of the cluster (RA, Dec in degrees), shared by every
         observation: radial profiles are extracted around it.
-    *observations : Observation
-        Added in order, as with `add_observation`.
+    *observations : Observation or External
+        Observations and results of other analyses
+        (`profiterol.external`), in any order: each is added as with
+        `add_observation` or `add_external`, by its type (see `add`).
     sky : Sky, optional
         The astrophysical background of the field, shared by the
         observations with a physical background model; its parameters
         are named `SKY_<name>`. Can be set later, before the fitter.
+
     masks : sequence, optional
         Regions of the sky to exclude from every observation (ds9 region
         files and/or shapes, see `add_mask`), on top of the masks of each
@@ -104,9 +121,9 @@ class Data:
         self.sky = sky
         self.masks = []
         self.observations = ()
+        self.externals = ()
         self.add_mask(*masks)
-        for obs in observations:
-            self.add_observation(obs)
+        self.add(*observations)
 
     def add_mask(self, *masks):
         """Add regions to exclude from every observation.
@@ -115,7 +132,7 @@ class Data:
         region or a `Sector`. Shared masks must be set before the first
         observation is added, so that all observations see the same.
         """
-        if masks and self.observations:
+        if masks and self.members:
             raise RuntimeError(
                 "Shared masks must be set before the observations are "
                 "added: build a new Data collection to change them."
@@ -126,31 +143,72 @@ class Data:
             else:
                 self.masks.append(m)
 
+    def add(self, *items):
+        """Add observations and external results, told apart by type.
+
+        Each goes to `add_observation` or, if it is an `External` (the
+        result of another analysis), to `add_external`.
+        """
+        for item in items:
+            if isinstance(item, External):
+                self.add_external(item)
+            else:
+                self.add_observation(item)
+
     def add_observation(self, obs):
         """Add an observation: name its parameters and reduce its data."""
+        if isinstance(obs, External):
+            raise TypeError(
+                f"{obs.name} is the result of another analysis: add it "
+                "with add_external."
+            )
         if not isinstance(obs, Observation):
             raise TypeError(f"{type(obs).__name__} is not an Observation.")
-        if any(obs is o for o in self.observations):
+        self.observations = self.observations + (
+            self._add(obs, len(self.observations)),)
+
+    def add_external(self, ext):
+        """Add the result of another analysis (`profiterol.external`).
+
+        As an observation: its parameters are named `EXT<nn>_<name>` and
+        it is reduced around the centre of the data, with the shared
+        masks.
+        """
+        if not isinstance(ext, External):
+            raise TypeError(
+                f"{type(ext).__name__} is not an external result: add "
+                "observations with add_observation."
+            )
+        self.externals = self.externals + (
+            self._add(ext, len(self.externals)),)
+
+    def _add(self, obs, index):
+        if any(obs is o for o in self.members):
             raise ValueError(f"{obs.name} is already in the data.")
         if obs.data is not None:
             raise ValueError(
                 f"{obs.name} is already in another Data collection: build "
                 "a new one."
             )
-        obs.id = f"OBS{len(self.observations):02d}"
+        obs.id = f"{obs._prefix}{index:02d}"
         try:
             obs.setup(self)
         except Exception:
             obs.id = None
             raise
         obs.data = self
-        self.observations = self.observations + (obs,)
+        return obs
+
+    @property
+    def members(self):
+        """The observations, then the external results."""
+        return self.observations + self.externals
 
     @property
     def owners(self):
         """(owner, prefix) pairs, to name the parameters."""
         owners = []
-        for obs in self.observations:
+        for obs in self.members:
             owners.append((obs, f"{obs.id}_"))
             owners += [(sub, f"{obs.id}_{suffix}")
                        for sub, suffix in obs._sub_owners()]
@@ -168,21 +226,24 @@ class Data:
         }
 
     def __len__(self):
-        """Return the number of observations."""
-        return len(self.observations)
+        """Return the number of observations and external results."""
+        return len(self.members)
 
     def __iter__(self):
-        """Iterate over the observations."""
-        return iter(self.observations)
+        """Iterate over the observations, then the external results."""
+        return iter(self.members)
 
     def __repr__(self):
         lines = [
             f"Data at RA {self.center.ra.deg:.5f}, Dec "
-            f"{self.center.dec.deg:.5f}: {len(self)} observation(s)"
+            f"{self.center.dec.deg:.5f}: {len(self.observations)} "
+            "observation(s)"
         ]
+        if self.externals:
+            lines[0] += f", {len(self.externals)} external result(s)"
         if self.masks:
             lines[0] += f", {len(self.masks)} shared mask(s)"
-        lines += [f"  {o.id}: {o!r}" for o in self.observations]
+        lines += [f"  {o.id}: {o!r}" for o in self.members]
         if self.sky is not None:
             lines.append(f"  {self.sky.id}: {self.sky!r}")
         return "\n".join(lines)

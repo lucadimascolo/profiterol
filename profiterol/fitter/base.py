@@ -54,7 +54,10 @@ class Fitter:
         if not isinstance(data, Data):
             raise TypeError(f"data must be a Data, not {type(data).__name__}.")
         if len(data) == 0:
-            raise ValueError("The data collection holds no observation.")
+            raise ValueError(
+                "The data collection holds no observation or external "
+                "result."
+            )
         self.model = model
         self.data = data
         self.priors = {**model.priors, **data.priors}
@@ -65,7 +68,8 @@ class Fitter:
                 "a prior."
             )
         self._owners = model.owners + data.owners
-        self.observations = tuple(data.observations)
+        # the observations, then the external results
+        self.observations = tuple(data.members)
         self.forward = {
             obs.id: obs.prepare(model) for obs in self.observations
         }
@@ -118,10 +122,11 @@ class Fitter:
     def check(self, nsamples=None, seed=0, show=True):
         """Goodness of fit per observation and band.
 
-        The Poisson deviance of the median prediction against its
-        expected value for Poisson counts, and the posterior predictive
-        p-value (see `fitter.checks`). Prints the table if `show`;
-        returns the rows.
+        For X-ray counts, the Poisson deviance of the median prediction
+        against its expected value for Poisson counts; for a Compton-y
+        profile, its chi^2. Both with the posterior predictive p-value
+        (see `fitter.checks`). Prints the table if `show`; returns the
+        rows.
         """
         rows = checks.check(self, nsamples, seed)
         if show:
@@ -133,6 +138,12 @@ class Fitter:
         from .. import plotting
 
         return plotting.brightness(self, **kwargs)
+
+    def plot_y(self, **kwargs):
+        """Plot the Compton-y profiles of data and model (`plotting`)."""
+        from .. import plotting
+
+        return plotting.compton_y(self, **kwargs)
 
     def plot_profiles(self, r=None, **kwargs):
         """Plot the 3D profiles (`plotting.profiles`)."""
@@ -377,6 +388,9 @@ class Fitter:
         out = []
         for key, x in self._unpack(u).items():
             prior = self.priors[key]
+            if hasattr(prior, "unit_transform"):  # e.g. priors.ordered
+                out.append(jp.ravel(prior.unit_transform(x)))
+                continue
             if prior.event_shape:
                 raise NotImplementedError(
                     f"{key}: a multivariate prior has no prior transform."

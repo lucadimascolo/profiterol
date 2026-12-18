@@ -8,17 +8,22 @@ from ..priors import Function
 from ..profiles.base import Profile
 from ..profiles.generic import Constant
 
-_THERMO = ("density", "temperature", "pressure")
+_THERMO = ("density", "temperature", "pressure", "entropy")
+_KEYS = dict(density="ne", temperature="Te", pressure="Pe", entropy="K")
 _SLOTS = _THERMO + ("metallicity", "clumping")
 
 
 class Cluster:
     """A spherical cluster: thermodynamic profiles as functions of r [kpc].
 
-    Exactly two of `density`, `temperature` and `pressure` are given; the
-    third follows from the ideal gas law for the electrons, Pe = ne kTe.
-    Giving all three over-determines the gas, giving fewer than two
-    under-determines it: both raise a ValueError. `metallicity` defaults
+    Exactly two of `density`, `temperature`, `pressure` and `entropy` are
+    given; the other two follow from the ideal gas law for the electrons,
+    Pe = ne kTe, and the definition of the entropy, K = kTe ne^(-2/3).
+    Giving more over-determines the gas, giving fewer under-determines
+    it: both raise a ValueError. A profile can also be a function of
+    another quantity (e.g. a polytropic temperature of the density,
+    `profiles.temperature.Polytropic`): that quantity must then be given
+    by a profile of its own. `metallicity` defaults
     to a flat 0.3 solar; a number, a prior or a tie in its place is a
     uniform metallicity (`Constant(norm=...)`), e.g.
     `metallicity=priors.uniform(0.1, 0.6)`.
@@ -46,6 +51,7 @@ class Cluster:
         density=None,
         temperature=None,
         pressure=None,
+        entropy=None,
         metallicity=None,
         clumping=None,
         cosmology=None,
@@ -66,6 +72,7 @@ class Cluster:
             density=density,
             temperature=temperature,
             pressure=pressure,
+            entropy=entropy,
             metallicity=metallicity,
             clumping=clumping,
         )
@@ -87,16 +94,30 @@ class Cluster:
             )
 
         thermo = [s for s in _THERMO if given[s] is not None]
-        if len(thermo) == 3:
+        if len(thermo) > 2:
             raise ValueError(
-                "density, temperature and pressure are all given: the gas "
-                "is over-determined (Pe = ne kTe). Give exactly two."
+                f"{', '.join(thermo)} are all given: the gas is "
+                "over-determined (Pe = ne kTe, K = kTe ne^(-2/3)). Give "
+                "exactly two of density, temperature, pressure and entropy."
             )
         if len(thermo) < 2:
             raise ValueError(
                 f"Only {', '.join(thermo) or 'none'} of density, "
-                "temperature and pressure given: give exactly two."
+                "temperature, pressure and entropy given: give exactly two."
             )
+        direct = {_KEYS[s] for s in thermo if not given[s]._needs}
+        for slot in _SLOTS:
+            comp = given[slot]
+            if comp is None:
+                continue
+            missing = [q for q in comp._needs if q not in direct]
+            if missing:
+                raise ValueError(
+                    f"The {slot} profile {type(comp).__name__} is a "
+                    f"function of {', '.join(missing)}: give it with a "
+                    "profile of its own (not derived, nor a function of "
+                    "another quantity)."
+                )
 
         for slot, comp in given.items():
             if comp is not None:
@@ -105,9 +126,10 @@ class Cluster:
         self.density = density
         self.temperature = temperature
         self.pressure = pressure
+        self.entropy = entropy
         self.metallicity = metallicity
         self.clumping = clumping
-        self.derived = next(s for s in _THERMO if given[s] is None)
+        self.derived = tuple(s for s in _THERMO if given[s] is None)
 
     @property
     def profiles(self):
@@ -121,7 +143,11 @@ class Cluster:
     @property
     def owners(self):
         """(profile, prefix) pairs, to name the parameters."""
-        return [(comp, f"{slot}_") for slot, comp in self.profiles.items()]
+        return [
+            owner
+            for slot, comp in self.profiles.items()
+            for owner in comp._owners(f"{slot}_")
+        ]
 
     @property
     def priors(self):
@@ -137,18 +163,17 @@ class Cluster:
         name = getattr(self.cosmology, "name", None) or "custom cosmology"
         lines = [
             f"Cluster at z = {self.z:g} ({name}), "
-            f"{self.derived} derived from Pe = ne kTe"
+            f"{' and '.join(self.derived)} derived (Pe = ne kTe, "
+            "K = kTe ne^(-2/3))"
         ]
         for comp in self.profiles.values():
             lines.append(repr(comp))
         return "\n".join(lines)
 
-    def _evaluate(self, slot, r, pars):
+    def _evaluate(self, slot, r, pars, **needs):
         comp = getattr(self, slot)
-        prefix = f"{slot}_"
-        return comp.profile(
-            r, **{name: pars[prefix + name] for name in comp.units}
-        )
+        return comp.evaluate(r, pars, f"{slot}_",
+                             **{q: needs[q] for q in comp._needs})
 
     def thermo(self, r, pars):
         """Thermodynamic profiles at radii r [kpc].
@@ -160,22 +185,27 @@ class Cluster:
         [cm^-3]. ne is the mean density.
         """
         r = jp.asarray(r)
-        out = {
-            key: self._evaluate(slot, r, pars)
-            for slot, key in zip(_THERMO, ("ne", "Te", "Pe"))
-            if getattr(self, slot) is not None
-        }
-        if self.derived == "pressure":
-            out["Pe"] = out["ne"] * out["Te"]
-        elif self.derived == "temperature":
-            out["Te"] = out["Pe"] / out["ne"]
-        else:
-            out["ne"] = out["Pe"] / out["Te"]
-        out["Z"] = self._evaluate("metallicity", r, pars)
-        out["K"] = out["Te"] * jp.power(out["ne"], -2.00 / 3.00)
+        given = [s for s in _THERMO if getattr(self, s) is not None]
+        out = {}
+        # the profiles of r alone first, then those of other quantities
+        for slot in sorted(given, key=lambda s: bool(
+                getattr(self, s)._needs)):
+            out[_KEYS[slot]] = self._evaluate(slot, r, pars, **out)
+        ne, te, pe, k = (out.get(q) for q in ("ne", "Te", "Pe", "K"))
+        if ne is None:
+            if te is not None:
+                ne = pe / te if pe is not None else jp.power(te / k, 1.50)
+            else:
+                ne = jp.power(pe / k, 0.60)
+        if te is None:
+            te = pe / ne if pe is not None else k * jp.power(ne, 2 / 3)
+        out["ne"], out["Te"] = ne, te
+        out["Pe"] = ne * te if pe is None else pe
+        out["K"] = te * jp.power(ne, -2.00 / 3.00) if k is None else k
+        out["Z"] = self._evaluate("metallicity", r, pars, **out)
         if self.clumping is None:
             out["C"] = jp.ones_like(out["ne"])
         else:
-            out["C"] = self._evaluate("clumping", r, pars)
+            out["C"] = self._evaluate("clumping", r, pars, **out)
         out["ne_x"] = jp.sqrt(out["C"]) * out["ne"]
         return out

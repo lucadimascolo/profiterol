@@ -195,7 +195,7 @@ def test_closure_consistency(derived):
     del comps[derived]
     cl = pf.models.Cluster(z=0.5, **comps)
     out = cl.thermo(R, in_model(cl).extract([]))
-    assert cl.derived == derived
+    assert cl.derived == (derived, "entropy")
     np.testing.assert_allclose(out["Pe"], out["ne"] * out["Te"])
     np.testing.assert_allclose(out["K"], out["Te"] * out["ne"] ** (-2 / 3))
     np.testing.assert_allclose(out["Z"], 0.3)
@@ -344,7 +344,7 @@ def test_selfsimilar_a10_pressure():
         upp.r500(3e14)
     cl = pf.models.Cluster(z=0.3, density=Beta(norm=1e-2, rc=100.0),
                            pressure=upp)
-    assert cl.derived == "temperature"
+    assert cl.derived == ("temperature", "entropy")
     rho = cosmo.critical_density(0.3).to_value(u.Msun / u.kpc**3)
     r500 = (3 * 3e14 / (4 * np.pi * 500 * rho)) ** (1 / 3)
     assert float(upp.r500(3e14)) == pytest.approx(r500)

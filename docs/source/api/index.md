@@ -5,7 +5,7 @@ The full reference of the public classes and functions of `profiterol`, generate
 **Model**
 
 - [Models](models.md): `Cluster`, the three-dimensional model of the cluster.
-- [Profiles](profiles.md): `Constant`, `Beta`, `gNFW`, `Piecewise`; `density.Vikhlinin06`, `density.DoubleBeta`; `temperature.Vikhlinin06`; `pressure.SelfSimilar`.
+- [Profiles](profiles.md): `Constant`, `Beta`, `gNFW`, `Piecewise`; `density.Vikhlinin06`, `density.MultiBeta`; `temperature.Vikhlinin06`; `pressure.SelfSimilar`.
 - [Priors](priors.md): `uniform()`, `loguniform()`, `gaussian()`, `boundto()`, `function()`.
 
 **Data**
@@ -14,6 +14,7 @@ The full reference of the public classes and functions of `profiterol`, generate
 - [X-ray observations](xray.md): `Xray`, for ready-made images; `Chandra`, from the event files.
 - [Background models](background.md): `Flat`, `Template`, `Physical`, and the treatment of the template noise.
 - [Emission tables](emission.md): `EmissionTable` and its builder.
+- [External](external.md): `ComptonY`, Compton-y profiles from posterior samples of y maps (e.g. from `eszee`).
 
 **Inference**
 
@@ -31,6 +32,7 @@ data
 xray
 background
 emission
+external
 fitter
 utils
 ```

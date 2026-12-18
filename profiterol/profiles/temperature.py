@@ -52,3 +52,27 @@ class Vikhlinin06(Temperature):
         core = (x + tmin) / (x + 1.00)
         outer = jp.power(r / rt, -a) * jp.power(1.00 + (r / rt) ** b, -c / b)
         return T0 * core * outer
+
+
+# --- Polytropic
+# -----------------------------------------------------------------------------
+class Polytropic(Temperature):
+    """Polytropic gas, T = T0 (ne / n0)^(gamma - 1): T a function of ne.
+
+    The density must be given by a profile of its own. T0 is the
+    temperature at the reference density `n0` [cm^-3], fixed by default
+    (1e-3); `gamma` = 1 is isothermal, 5/3 adiabatic (constant entropy).
+    """
+
+    _needs = ("ne",)
+
+    def __init__(self, T0=None, gamma=None, n0=1e-3):
+        super().__init__()
+        self._parameter("T0", T0, "keV", "Temperature at n0")
+        self._parameter("gamma", gamma, "", "Polytropic index")
+        self._parameter("n0", n0, "cm^-3", "Reference density")
+        self._done()
+
+    def profile(self, r, T0, gamma, n0, ne):
+        """Evaluate the profile at radii r [kpc], for the density ne."""
+        return T0 * jp.power(ne / n0, gamma - 1.00)

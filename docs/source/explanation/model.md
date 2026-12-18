@@ -50,7 +50,7 @@ $$
 n_\mathrm{e}^2(r) = n_0^2\,\frac{(r/r_\mathrm{c})^{-\alpha}}{\left[1 + (r/r_\mathrm{c})^2\right]^{3\beta - \alpha/2}}\,\frac{1}{\left[1 + (r/r_\mathrm{s})^{\gamma}\right]^{\varepsilon/\gamma}} + \frac{n_{02}^2}{\left[1 + (r/r_\mathrm{c2})^2\right]^{3\beta_2}},
 $$
 
-which adds a central cusp of slope $\alpha$ and a steepening by $\varepsilon$ around $r_\mathrm{s}$ to the $\beta$ model, plus an optional second core. The sum of two $\beta$ models in $n_\mathrm{e}^2$ ([`density.DoubleBeta`](../api/profiles.md)) is also available. For the temperature, the model of Vikhlinin et al. (2006) ([`temperature.Vikhlinin06`](../api/profiles.md)),
+which adds a central cusp of slope $\alpha$ and a steepening by $\varepsilon$ around $r_\mathrm{s}$ to the $\beta$ model, plus an optional second core. Any number of $\beta$ models, added in density or in $n_\mathrm{e}^2$, is available as [`density.MultiBeta`](../api/profiles.md). For the temperature, the model of Vikhlinin et al. (2006) ([`temperature.Vikhlinin06`](../api/profiles.md)),
 
 $$
 T_\mathrm{e}(r) = T_0\,\frac{x + T_\mathrm{min}/T_0}{x + 1}\,\frac{(r/r_\mathrm{t})^{-a}}{\left[1 + (r/r_\mathrm{t})^{b}\right]^{c/b}},

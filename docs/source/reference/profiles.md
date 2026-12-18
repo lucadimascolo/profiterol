@@ -54,7 +54,7 @@ These fit any slot.
 | `rc2` | kpc | 1 | second-core radius |
 | `beta2` | – | 2/3 | second-core slope |
 
-**`density.DoubleBeta(ne01, rc1, beta1, ne02, rc2, beta2)`**: two $\beta$ models added in $n_\mathrm{e}^2$.
+**`density.MultiBeta(n, ne0, rc, beta, common=(), mode="linear")`**: $n$ $\beta$ models, added in density (`mode="linear"`) or in $n_\mathrm{e}^2$ (`mode="quadrature"`, the published double $\beta$ model for $n = 2$); the core radii are kept in increasing order.
 
 | parameter | units | default | description |
 |---|---|---|---|

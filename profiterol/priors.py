@@ -13,8 +13,16 @@ profile as an array of that shape.
 
 import inspect
 
+import jax.numpy as jp
 import numpy as np
 import numpyro.distributions as dist
+from jax.scipy.special import gammaln
+from numpyro.distributions import constraints
+from numpyro.distributions.transforms import (
+    ComposeTransform,
+    OrderedTransform,
+    biject_to,
+)
 
 
 def _shaped(prior, shape):
@@ -54,6 +62,135 @@ def gaussian(mean, sigma, shape=None):
     if np.any(np.asarray(sigma) <= 0.00):
         raise ValueError(f"sigma must be positive (sigma={sigma}).")
     return _shaped(dist.Normal(mean, sigma), shape)
+
+
+def ordered(prior, size=None):
+    """Make a prior on increasing values from one prior for each value.
+
+    `prior` is the prior of every value: a scalar prior with `size`, or
+    an array-valued prior whose entries are all the same (e.g.
+    `uniform(10, 1000, shape=3)`). The values are drawn from it and then
+    sorted: the prior of interchangeable components labelled by their
+    order (e.g. the core radii of `density.MultiBeta`, which does this by
+    itself). It removes the n! copies of each mode that relabelling the
+    components would make, without changing the model: the density is
+    n! prod p(x_i) on increasing vectors, and the k-th value is the k-th
+    order statistic of the draws.
+    """
+    if isinstance(prior, Ordered):
+        return prior
+    return Ordered(prior, size)
+
+
+def _identical(prior):
+    """Whether every entry of an array-valued prior is the same prior."""
+    while isinstance(prior, dist.ExpandedDistribution):
+        prior = prior.base_dist
+    if not prior.batch_shape:
+        return True
+    for name in prior.arg_constraints:
+        value = np.asarray(getattr(prior, name, 0.00))
+        if value.ndim and not np.all(value == value.flat[0]):
+            return False
+    if isinstance(prior, dist.TransformedDistribution):
+        return _identical(prior.base_dist)
+    return True
+
+
+def _one(prior):
+    """Return the prior of one value, from a scalar or expanded prior."""
+    while isinstance(prior, dist.ExpandedDistribution):
+        prior = prior.base_dist
+    return prior
+
+
+class _OrderedSupport(constraints.Constraint):
+    """Increasing vectors with every entry in the support of one value."""
+
+    event_dim = 1
+
+    def __init__(self, base):
+        self.base = base
+
+    def __call__(self, x):
+        x = jp.asarray(x)
+        inside = jp.all(self.base(x), axis=-1)
+        return inside & jp.all(jp.diff(x, axis=-1) > 0, axis=-1)
+
+    def feasible_like(self, prototype):
+        n = jp.shape(prototype)[-1]
+        t = biject_to(self.base)
+        return jp.broadcast_to(t(jp.linspace(-1.00, 1.00, n)),
+                               jp.shape(prototype))
+
+    def tree_flatten(self):
+        return (), ((), dict(base=self.base))
+
+
+@biject_to.register(_OrderedSupport)
+def _ordered_bijection(constraint):
+    # increasing reals, then the (increasing) map onto one value's support
+    return ComposeTransform([OrderedTransform(), biject_to(constraint.base)])
+
+
+class Ordered(dist.Distribution):
+    """Sorted draws from one prior for each value: see `ordered`."""
+
+    arg_constraints = {}
+
+    def __init__(self, prior, size=None, validate_args=None):
+        if not isinstance(prior, dist.Distribution):
+            raise TypeError("ordered needs a prior (a distribution).")
+        if prior.event_shape:
+            raise ValueError("ordered needs a univariate prior.")
+        if size is not None:
+            if prior.batch_shape not in ((), (int(size),)):
+                raise ValueError(
+                    f"A prior of shape {prior.batch_shape} for {size} values."
+                )
+            prior = prior.expand((int(size),))
+        if len(prior.batch_shape) != 1:
+            raise ValueError(
+                "ordered needs the number of values: a scalar prior with "
+                "size, or an array-valued (1D) prior."
+            )
+        if not _identical(prior):
+            raise ValueError(
+                "ordered needs the same prior for every value (the "
+                "components are interchangeable): give one prior."
+            )
+        self.base = prior
+        self.size = prior.batch_shape[0]
+        super().__init__(batch_shape=(), event_shape=(self.size,),
+                         validate_args=validate_args)
+
+    @property
+    def support(self):
+        """Increasing vectors in the support of the prior."""
+        return _OrderedSupport(_one(self.base).support)
+
+    def sample(self, key, sample_shape=()):
+        """Draw from the prior of each value, and sort."""
+        return jp.sort(self.base.sample(key, sample_shape), axis=-1)
+
+    def log_prob(self, value):
+        """Log density on increasing vectors (the support is not checked)."""
+        value = jp.asarray(value)
+        return gammaln(self.size + 1.00) + jp.sum(
+            self.base.log_prob(value), axis=-1)
+
+    def unit_transform(self, u):
+        """Map n uniforms to n increasing values (nested sampling).
+
+        The sorted uniforms, s_k = s_(k+1) u_k^(1/k) and s_n = u_n^(1/n)
+        (the order statistics of n uniforms, exactly, one-to-one), through
+        the inverse CDF of the prior.
+        """
+        u = jp.asarray(u)
+        k = jp.arange(1, self.size + 1, dtype=float)
+        logs = jp.cumsum((jp.log(u) / k)[..., ::-1], axis=-1)[..., ::-1]
+        s = jp.exp(logs)
+        return jp.broadcast_to(_one(self.base).icdf(s), s.shape)
 
 
 # --- Tied parameters

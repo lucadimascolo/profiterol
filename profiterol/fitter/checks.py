@@ -1,8 +1,9 @@
 """Model predictions and goodness-of-fit checks of a fit.
 
-`predict` gives the expected counts of every observation (source,
-background, total) for posterior draws or the best fit. `check` compares
-the counts with them, per observation and band:
+`predict` gives the expected counts of every X-ray observation (source,
+background, total) and the model y of every Compton-y observation, for
+posterior draws or the best fit. `check` compares the counts with them,
+per observation and band:
 
 - the Poisson deviance (Cash statistic, C = 2 sum [mu - k + k ln(k/mu)])
   of the median prediction, with its expected value and standard
@@ -13,6 +14,11 @@ the counts with them, per observation and band:
   from its prediction, and p is the fraction of draws whose simulated
   deviance exceeds that of the data (Gelman, Meng & Stern 1996); values
   near 0 flag a misfit, near 1 an over-fit.
+
+For a Compton-y profile, one row: chi^2 = r^T C^-1 r of the median
+prediction, against its mean n and standard deviation sqrt(2 n) for n
+annuli, and the posterior predictive p-value with profiles simulated
+from the Gaussian likelihood of each draw.
 """
 
 import jax
@@ -49,12 +55,22 @@ def predict(fit, nsamples=None, seed=0, q=(0.16, 0.50, 0.84)):
 
     Returns {observation id: dict(source, background, total, draws)}: the
     quantiles `q` over posterior draws (axis 0; after `optimize`, one row,
-    the best fit) and the total of each draw (draws, band, annulus).
+    the best fit) and the total of each draw (draws, band, annulus). For
+    a Compton-y observation, dict(y, draws): the model y in its valid
+    annuli.
     """
     draws = jp.asarray(fit._draws(nsamples, seed))
     out = {}
     for obs in fit.observations:
         fwd = fit.forward[obs.id]
+        if hasattr(fwd, "compton_y"):
+            y = np.asarray(jax.jit(jax.vmap(
+                lambda x, fwd=fwd: fwd.compton_y(fit.extract(x))
+            ))(draws))
+            summary = (y[0] if fit.samples is None
+                       else np.quantile(y, q, axis=0))
+            out[obs.id] = dict(y=summary, draws=y)
+            continue
 
         def one(x, fwd=fwd, obs=obs):
             pars = fit.extract(x)
@@ -87,6 +103,9 @@ def check(fit, nsamples=None, seed=0):
     rng = np.random.default_rng(seed)
     rows = []
     for obs in fit.observations:
+        if "y" in pred[obs.id]:
+            rows.append(_check_y(obs, pred[obs.id]["draws"], rng))
+            continue
         draws = pred[obs.id]["draws"]  # (draw, band, annulus)
         median = np.median(draws, axis=0)
         for b, band in enumerate(obs.bands):
@@ -112,17 +131,42 @@ def check(fit, nsamples=None, seed=0):
     return rows
 
 
+def _check_y(obs, draws, rng):
+    """Return the row of `check` for a Compton-y profile."""
+    chol = np.linalg.cholesky(obs.covariance)
+
+    def chi2(y, model):
+        z = np.linalg.solve(chol, (y - model).T)
+        return np.sum(z**2, axis=0)
+
+    n = obs.y.size
+    median = np.median(draws, axis=0)
+    dev = float(chi2(obs.y, median))
+    ppp = None
+    if draws.shape[0] > 1:
+        rep = draws + rng.standard_normal(draws.shape) @ chol.T
+        ppp = float(np.mean(chi2(rep, draws) >= chi2(obs.y, draws)))
+    sd = float(np.sqrt(2.0 * n))
+    return dict(
+        observation=obs.name, id=obs.id, band=None, annuli=n,
+        counts=None, deviance=dev, expected=float(n), sd=sd,
+        sigma=(dev - n) / sd, ppp=ppp,
+    )
+
+
 def format_check(rows):
     """Return the rows of `check` as a text table."""
     lines = [f"{'observation':12s} {'band [keV]':>11s} {'annuli':>6s} "
              f"{'counts':>8s} {'C':>8s} {'E[C] ± sd':>15s} {'σ':>6s} "
              f"{'p (PPC)':>7s}"]
     for r in rows:
-        band = f"{r['band'][0]:g}-{r['band'][1]:g}"
+        band = ("y (χ²)" if r["band"] is None
+                else f"{r['band'][0]:g}-{r['band'][1]:g}")
         ppp = "-" if r["ppp"] is None else f"{r['ppp']:.2f}"
+        counts = "-" if r["counts"] is None else f"{r['counts']:.0f}"
         lines.append(
             f"{r['observation']:12s} {band:>11s} {r['annuli']:6d} "
-            f"{r['counts']:8.0f} {r['deviance']:8.1f} "
+            f"{counts:>8s} {r['deviance']:8.1f} "
             f"{r['expected']:7.1f} ± {r['sd']:5.1f} {r['sigma']:6.2f} "
             f"{ppp:>7s}"
         )
