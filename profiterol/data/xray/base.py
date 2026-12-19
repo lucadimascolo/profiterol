@@ -22,6 +22,7 @@ times the unmasked area of each annulus.
 
 import hashlib
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -86,17 +87,29 @@ def _energy_filter(header):
     return None
 
 
-def _fingerprint(item):
-    """SHA-256 of an input (file contents, HDU or array), or None."""
+def _fingerprint(item, known=None):
+    """SHA-256 of an input (file contents, HDU or array), or None.
+
+    `known` maps a file's absolute path to its size, modification time
+    and checksum: a file with the same size and time is not read again,
+    and the dictionary is updated with any file that is.
+    """
     if item is None:
         return None
     if isinstance(item, (list, tuple)):
-        return [_fingerprint(x) for x in item]
+        return [_fingerprint(x, known) for x in item]
     h = hashlib.sha256()
     if isinstance(item, (str, bytes)) or hasattr(item, "__fspath__"):
-        with open(item, "rb") as f:
+        path = str(Path(os.fsdecode(item)).resolve())
+        stat = os.stat(path)
+        stamp = [stat.st_size, stat.st_mtime_ns]
+        if known is not None and known.get(path, [None])[:2] == stamp:
+            return known[path][2]
+        with open(path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 22), b""):
                 h.update(chunk)
+        if known is not None:
+            known[path] = [*stamp, h.hexdigest()]
         return h.hexdigest()
     if isinstance(item, fits.HDUList):
         item = next(x for x in item if x.data is not None)
@@ -440,14 +453,28 @@ class Xray(Observation):
 
     def _reduction_key(self, files):
         """Hash of everything the reduction depends on."""
+        known, store = {}, None
+        if self.store:
+            store = self.store_path / "reduced" / "fingerprints.json"
+            try:
+                known = json.loads(store.read_text())
+            except (OSError, ValueError):
+                known = {}
+        before = dict(known)
         payload = dict(
-            files={k: [_fingerprint(x) for x in v] for k, v in files.items()},
+            files={k: [_fingerprint(x, known) for x in v]
+                   for k, v in files.items()},
             center=[self.center.icrs.ra.deg, self.center.icrs.dec.deg],
             edges=self.edges.tolist(),
             masks=[repr(m) for m in self._shapes],
             minexp=self.minexp,
             version=2,
         )
+        if store is not None and known != before:
+            store.parent.mkdir(parents=True, exist_ok=True)
+            tmp = store.with_suffix(".tmp")
+            tmp.write_text(json.dumps(known, indent=0, sort_keys=True))
+            tmp.replace(store)
         text = json.dumps(payload, sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()[:24]
 

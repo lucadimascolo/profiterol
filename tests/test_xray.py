@@ -828,3 +828,30 @@ def test_shared_masks_do_not_pile_up_on_failure():
     with pytest.raises(ValueError, match="define the annuli"):
         Data(C, obs, masks=[Sector(C, (90, 270), (0, 1000))])
     assert obs._shapes == []
+
+
+def test_fingerprint_reuses_known_checksums(tmp_path, monkeypatch):
+    import os
+
+    from profiterol.data.xray import base
+
+    path = tmp_path / "image.fits"
+    path.write_bytes(b"abc")
+    known = {}
+    first = base._fingerprint(path, known)
+    assert known[str(path.resolve())][2] == first
+
+    reads = []
+    real_open = open
+    monkeypatch.setattr(
+        "builtins.open",
+        lambda *a, **k: reads.append(a[0]) or real_open(*a, **k))
+    assert base._fingerprint(path, known) == first
+    assert reads == []  # same size and time: not read again
+
+    path.write_bytes(b"abd")  # same size, new contents and time
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+    assert base._fingerprint(path, known) != first
+    assert len(reads) == 1
+    assert base._fingerprint(path) == base._fingerprint(path, {})
